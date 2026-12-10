@@ -2,22 +2,12 @@
 import { Image, getImage } from 'astro:assets';
 import profile from '../assets/Profile.jpg';
 
-// Load every photo in src/assets/photos, sorted by file name
-const files = import.meta.glob<{ default: ImageMetadata }>(
-  '../assets/photos/*.{jpg,jpeg,png,webp}',
-  { eager: true }
-);
+// Pixel fonts
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/silkscreen/400.css';
 
-const photos = await Promise.all(
-  Object.keys(files).sort().map(async (path) => {
-    const img = files[path].default;
-    // Large version for the fullscreen lightbox
-    const width = Math.min(2000, img.width);
-    const height = Math.round((width * img.height) / img.width);
-    const full = await getImage({ src: img, width, format: 'webp' });
-    return { img, full, width, height };
-  })
-);
+// Tiny copy of the photo, blown up with hard pixels for the "loading" effect
+const pixelated = await getImage({ src: profile, width: 18, format: 'png' });
 ---
 
 <html lang="en">
@@ -27,178 +17,292 @@ const photos = await Promise.all(
     <title>Luigi Alba | Photography</title>
 
     <style is:global>
+      :root {
+        --paper: #ffffff;
+        --ink: #141414;
+        --muted: #8c8c8c;
+        --line: #e6e6e6;
+        --accent: #2f4bff;
+        --side: clamp(1.25rem, 3vw, 3rem);
+
+        --pixel: 'Pixelify Sans', monospace;
+        --bitmap: 'Silkscreen', monospace;
+        --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      }
+
       * { box-sizing: border-box; }
 
       body {
         margin: 0;
-        background: #ffffff;
-        color: #111111;
-        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+        /* 8-bit arrow cursor */
+        cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1H0zM0 1h2v1H0zM0 2h3v1H0zM0 3h4v1H0zM0 4h5v1H0zM0 5h6v1H0zM0 6h4v1H0zM0 7h2v1H0zM3 7h2v1H3zM0 8h1v1H0zM3 8h2v1H3zM4 9h2v1H4z' fill='%23141414'/%3E%3Cpath d='M1 2h1v1H1zM1 3h2v1H1zM1 4h3v1H1zM1 5h4v1H1zM1 6h2v1H1z' fill='%23ffffff'/%3E%3C/svg%3E") 0 0, auto;
       }
 
-      /* Nav bar */
+      a { color: inherit; text-decoration: none; }
+      a { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1H0zM0 1h2v1H0zM0 2h3v1H0zM0 3h4v1H0zM0 4h5v1H0zM0 5h6v1H0zM0 6h4v1H0zM0 7h2v1H0zM3 7h2v1H3zM0 8h1v1H0zM3 8h2v1H3zM4 9h2v1H4z' fill='%232f4bff'/%3E%3Cpath d='M1 2h1v1H1zM1 3h2v1H1zM1 4h3v1H1zM1 5h4v1H1zM1 6h2v1H1z' fill='%23ffffff'/%3E%3C/svg%3E") 0 0, pointer; }
+
+      /* ---------- Nav ---------- */
       .site-header {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 10;
         display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 1.25rem;
-        max-width: 1400px;
-        margin: 0 auto;
-        padding: 2.5rem 1.25rem 2rem;
+        justify-content: space-between;
+        gap: 1rem;
+        height: 64px;
+        padding: 0 var(--side);
+        background: var(--paper);
       }
       .logo {
-        color: #111111;
-        font-size: 1rem;
-        font-weight: 500;
-        letter-spacing: 0.15em;
-        text-transform: uppercase;
-        text-decoration: none;
+        font-family: var(--bitmap);
+        font-size: 0.8rem;
+        letter-spacing: 0.08em;
       }
+      .logo span { color: var(--accent); }
       .site-header nav {
         display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.5rem 1.75rem;
+        gap: clamp(1rem, 2.5vw, 2.25rem);
       }
       .site-header nav a {
-        color: #888888;
-        font-size: 0.8rem;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        text-decoration: none;
-        transition: color 0.2s;
+        position: relative;
+        font-family: var(--bitmap);
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        white-space: nowrap;
+        transition: color 0.15s steps(2);
       }
       .site-header nav a:hover,
-      .site-header nav a.active {
-        color: #111111;
+      .site-header nav a.active { color: var(--ink); }
+
+      /* pixel square under the current page */
+      .site-header nav a.active::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: -10px;
+        width: 6px;
+        height: 6px;
+        margin-left: -3px;
+        background: var(--accent);
       }
 
-      /* Profile section */
+      /* ---------- Profile ---------- */
       .profile {
+        position: relative;
         display: grid;
-        gap: 2rem;
-        align-items: center;
-        max-width: 1400px;
-        margin: 0 auto;
-        padding: 1rem 1.25rem 4rem;
+        grid-template-areas:
+          "photo"
+          "name"
+          "info";
+        gap: 2.5rem;
+        min-height: 100vh;
+        padding: calc(64px + 2.5rem) var(--side) 2rem;
+        overflow: hidden;
       }
+
+      /* Photo with a hard pixel shadow */
       .profile-photo {
-        max-width: 420px;
+        grid-area: photo;
+        position: relative;
+        width: min(78%, 320px);
+        margin: 0;
       }
-      .profile-photo img {
+      .photo-frame {
+        position: relative;
+        aspect-ratio: 3 / 4;
+      }
+      .photo-frame img {
         display: block;
         width: 100%;
-        height: auto;
-        aspect-ratio: 3 / 4;
+        height: 100%;
         object-fit: cover;
       }
-      .profile-role {
-        margin: 0 0 0.75rem;
-        color: #888888;
-        font-size: 0.8rem;
-        letter-spacing: 0.15em;
-        text-transform: uppercase;
+      /* pixelated copy that "develops" into the sharp photo */
+      .photo-frame .pixels {
+        position: absolute;
+        inset: 0;
+        image-rendering: pixelated;
+        animation: develop 1.4s steps(5, end) 0.3s forwards;
       }
-      .profile-text h1 {
-        margin: 0 0 1.5rem;
-        font-size: clamp(2.25rem, 6vw, 4.5rem);
-        font-weight: 300;
+      .profile-photo:hover .pixels {
+        animation: none;
+        opacity: 1;
+      }
+      @keyframes develop {
+        to { opacity: 0; visibility: hidden; }
+      }
+      .photo-label {
+        margin-top: 0.9rem;
+        font-family: var(--bitmap);
+        font-size: 0.6rem;
+        color: var(--muted);
+      }
+
+      /* Name */
+      .profile-name { grid-area: name; }
+      .profile-role {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin: 0 0 1.25rem;
+        font-family: var(--bitmap);
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .blink {
+        width: 8px;
+        height: 8px;
+        background: var(--accent);
+        animation: blink 1.1s steps(1) infinite;
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+
+      .profile-name h1 {
+        margin: 0;
+        font-family: var(--pixel);
+        font-size: clamp(3.75rem, 14vw, 13rem);
+        font-weight: 400;
         letter-spacing: -0.02em;
-        line-height: 1;
+        line-height: 0.82;
+      }
+
+      /* Info row */
+      .profile-info {
+        grid-area: info;
+        display: grid;
+        gap: 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--line);
       }
       .profile-bio {
-        margin: 0 0 1.5rem;
-        max-width: 55ch;
-        color: #444444;
-        font-size: 1.05rem;
-        line-height: 1.7;
+        margin: 0;
+        max-width: 44ch;
+        font-size: 1rem;
+        line-height: 1.75;
+        color: #555555;
       }
       .profile-meta {
         margin: 0;
         padding: 0;
         list-style: none;
-        color: #888888;
-        font-size: 0.9rem;
-        line-height: 1.9;
+        font-family: var(--bitmap);
+        font-size: 0.66rem;
+        letter-spacing: 0.05em;
+        line-height: 2.3;
+        color: var(--muted);
+      }
+      .profile-meta .open { color: var(--ink); }
+
+      /* ---------- Pixel stars ---------- */
+      .star {
+        position: absolute;
+        pointer-events: none;
+        shape-rendering: crispEdges;
+        animation: twinkle 2.4s steps(2) infinite;
+      }
+      @keyframes twinkle { 50% { transform: scale(0.6); } }
+      .s1 { top: 20%; left: 55%; }
+      .s2 { top: 34%; left: 88%; animation-delay: 0.8s; }
+      .s3 { top: 14%; left: 76%; animation-delay: 1.4s; }
+
+      /* ---------- Phones ---------- */
+      @media (max-width: 600px) {
+        .site-header {
+          flex-direction: column;
+          justify-content: center;
+          height: 84px;
+          gap: 0.65rem;
+        }
+        .site-header nav { gap: 0.7rem; }
+        .site-header nav a { font-size: 0.54rem; letter-spacing: 0.02em; }
+        .profile { padding-top: calc(84px + 2.25rem); }
+        .s1 { display: none; }
+        .s2 { top: 40%; left: 80%; }
+        .s3 { top: 18%; left: 84%; }
       }
 
-      /* Masonry grid: 2 columns on phones, 3 on bigger screens */
-      #gallery {
-        columns: 2;
-        column-gap: 0.5rem;
-        max-width: 1400px;
-        margin: 0 auto;
-        padding: 0 1.25rem 4rem;
-      }
-      #gallery a {
-        display: block;
-        margin-bottom: 0.5rem;
-        break-inside: avoid;
-      }
-      #gallery img {
-        display: block;
-        width: 100%;
-        height: auto;
-        transition: opacity 0.2s;
-      }
-      #gallery a:hover img {
-        opacity: 0.85;
-      }
-
-      footer {
-        padding: 2rem 1.25rem 3rem;
-        text-align: center;
-        color: #aaaaaa;
-        font-size: 0.75rem;
-        letter-spacing: 0.08em;
-      }
-
-      /* Bigger screens */
-      @media (min-width: 768px) {
+      /* ---------- Laptops and up ---------- */
+      @media (min-width: 900px) {
         .profile {
-          grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-          gap: 5rem;
-          padding: 2rem 1.25rem 6rem;
+          grid-template-columns: auto 1fr;
+          grid-template-rows: 1fr auto;
+          grid-template-areas:
+            "photo name"
+            "info  info";
+          column-gap: 4rem;
+          row-gap: 3rem;
+          height: 100vh;
         }
+        .profile-name { align-self: end; }
         .profile-photo {
-          max-width: none;
+          align-self: end;
+          /* bigger, but never taller than the space on short screens */
+          width: min(28vw, 400px, calc((100vh - 340px) * 0.75));
         }
-        #gallery {
-          columns: 3;
-          column-gap: 1rem;
+        .profile-info {
+          grid-template-columns: 1fr auto;
+          align-items: end;
         }
-        #gallery a {
-          margin-bottom: 1rem;
-        }
+        .profile-meta { text-align: right; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .photo-frame .pixels { animation: none; opacity: 0; }
+        .blink, .star { animation: none; }
       }
     </style>
   </head>
   <body>
     <header class="site-header">
-      <a href="/" class="logo">Luigi Alba</a>
+      <a href="/" class="logo">Luigi<span>.</span>Alba</a>
       <nav>
         <a href="/" class="active">Gallery</a>
         <a href="https://www.instagram.com/iji.archives/" target="_blank" rel="noopener noreferrer">Instagram</a>
         <a href="/categories">Categories</a>
-        <a href="/contact">Contact</a>
+        <a href="/work-with-me">Work With Me</a>
         <a href="/about">About</a>
       </nav>
     </header>
 
     <section class="profile">
-      <div class="profile-photo">
-        <Image
-          src={profile}
-          alt="Luigi Alba"
-          widths={[400, 800, 1200]}
-          sizes="(min-width: 768px) 40vw, 100vw"
-          loading="eager"
-        />
+      <svg class="star s1" width="21" height="21" viewBox="0 0 7 7" aria-hidden="true">
+        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" fill="#2f4bff" />
+      </svg>
+      <svg class="star s2" width="14" height="14" viewBox="0 0 7 7" aria-hidden="true">
+        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" fill="#141414" />
+      </svg>
+      <svg class="star s3" width="14" height="14" viewBox="0 0 7 7" aria-hidden="true">
+        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" fill="#2f4bff" />
+      </svg>
+
+      <figure class="profile-photo">
+        <div class="photo-frame">
+          <Image
+            src={profile}
+            alt="Luigi Alba"
+            widths={[320, 640, 960]}
+            sizes="(min-width: 900px) 28vw, 78vw"
+            quality={90}
+            loading="eager"
+          />
+          <img class="pixels" src={pixelated.src} alt="" aria-hidden="true" />
+        </div>
+        <figcaption class="photo-label">IMG_0001.JPG</figcaption>
+      </figure>
+
+      <div class="profile-name">
+        <p class="profile-role"><span class="blink"></span>Events &amp; Campus Photographer</p>
+        <h1>Luigi<br />Alba</h1>
       </div>
 
-      <div class="profile-text">
-        <p class="profile-role">Events & Campus Photographer</p>
-        <h1>Luigi Alba</h1>
+      <div class="profile-info">
         <p class="profile-bio">
           I'm a photojournalist for TomasinoWeb and an IT student at the
           University of Santo Tomas. I photograph campus events, concerts and
@@ -206,42 +310,10 @@ const photos = await Promise.all(
         </p>
         <ul class="profile-meta">
           <li>Based in Metro Manila</li>
-          <li>Available for event coverage</li>
+          <li class="open">Available for event coverage</li>
+          <li>© 2026</li>
         </ul>
       </div>
     </section>
-
-    <main id="gallery">
-      {photos.map(({ img, full, width, height }) => (
-        <a
-          href={full.src}
-          data-pswp-width={width}
-          data-pswp-height={height}
-          target="_blank"
-        >
-          <Image
-            src={img}
-            alt="Photo by Luigi Alba"
-            widths={[400, 800]}
-            sizes="(min-width: 768px) 33vw, 50vw"
-          />
-        </a>
-      ))}
-    </main>
-
-    <footer>© 2026 Luigi Alba</footer>
-
-    <script>
-      import PhotoSwipeLightbox from 'photoswipe/lightbox';
-      import 'photoswipe/style.css';
-
-      const lightbox = new PhotoSwipeLightbox({
-        gallery: '#gallery',
-        children: 'a',
-        pswpModule: () => import('photoswipe'),
-        bgOpacity: 1,
-      });
-      lightbox.init();
-    </script>
   </body>
 </html>
