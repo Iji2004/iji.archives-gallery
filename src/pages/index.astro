@@ -1,319 +1,747 @@
 ---
 import { Image, getImage } from 'astro:assets';
-import profile from '../assets/Profile.jpg';
+import profile from '../assets/Profiled.png';
+import 'photoswipe/style.css';
 
-// Pixel fonts
-import '@fontsource/pixelify-sans/400.css';
-import '@fontsource/silkscreen/400.css';
+// ---------- Gallery: every photo in src/assets/photos (any folder), mixed ----------
+const files = import.meta.glob<{ default: ImageMetadata }>(
+  '../assets/photos/**/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}',
+  { eager: true }
+);
 
-// Tiny copy of the photo, blown up with hard pixels for the "loading" effect
-const pixelated = await getImage({ src: profile, width: 18, format: 'png' });
+// Same mixed order every build (changes only when photos are added/removed)
+function seededShuffle<T>(list: T[], seed: number) {
+  const out = [...list];
+  let t = seed;
+  const rand = () => {
+    t = (t + 0x6d2b79f5) | 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+const formatName = (slug: string) =>
+  slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+// Photos in a folder named "cover" become the big banner on top (first one is used)
+const isCover = (path: string) => /\/cover\//i.test(path);
+const coverPath = Object.keys(files).filter(isCover).sort()[0];
+const mixPaths = Object.keys(files).filter((p) => !isCover(p)).sort();
+const mixed = seededShuffle(mixPaths, mixPaths.length);
+
+const cover = coverPath
+  ? await (async () => {
+      const img = files[coverPath].default;
+      const width = Math.min(2400, img.width);
+      const height = Math.round((width * img.height) / img.width);
+      const full = await getImage({ src: img, width, format: 'webp', quality: 85 });
+      return { img, full, width, height };
+    })()
+  : null;
+
+const photos = await Promise.all(
+  mixed.map(async (path) => {
+    const img = files[path].default;
+    const parts = path.split('/');
+    const folder = parts.length > 4 ? parts[parts.length - 2] : '';
+    const ratio = img.width / img.height; // 1.5 for 3:2, 0.667 for 2:3
+    const width = Math.min(2400, img.width);
+    const height = Math.round((width * img.height) / img.width);
+    const full = await getImage({ src: img, width, format: 'webp', quality: 85 });
+    return { img, full, width, height, ratio, category: folder ? formatName(folder) : '' };
+  })
+);
+
+// Twinkling pixel stars (positions are in the CSS: .s1 to .s12)
+const stars = [
+  { size: 21, dark: false, delay: 0 },
+  { size: 14, dark: true, delay: 1.1 },
+  { size: 21, dark: false, delay: 0.5 },
+  { size: 14, dark: true, delay: 1.6 },
+  { size: 14, dark: false, delay: 0.9 },
+  { size: 14, dark: false, delay: 2.0 },
+  { size: 21, dark: false, delay: 1.3 },
+  { size: 14, dark: true, delay: 0.3 },
+  { size: 14, dark: false, delay: 1.8 },
+  { size: 21, dark: false, delay: 0.7 },
+  { size: 14, dark: true, delay: 2.2 },
+  { size: 14, dark: false, delay: 1.0 },
+];
+
+// Fonts: Inter Tight (Helvetica-style) for the title, Inter for everything else
+import '@fontsource-variable/inter-tight';
+import '@fontsource-variable/inter';
 ---
 
-<html lang="en">
+<html lang="en" id="top">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Luigi Alba | Photography</title>
+    <title>Wiji’s Archives | Photography by Luigi Alba</title>
 
     <style is:global>
       :root {
         --paper: #ffffff;
-        --ink: #141414;
-        --muted: #8c8c8c;
-        --line: #e6e6e6;
-        --accent: #2f4bff;
+        --ink: #111111;
+        --muted: #8a8a8a;
+        --line: #111111;
         --side: clamp(1.25rem, 3vw, 3rem);
+        --header: 64px;
 
-        --pixel: 'Pixelify Sans', monospace;
-        --bitmap: 'Silkscreen', monospace;
-        --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        --display: 'Inter Tight Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        --sans: 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
       }
 
       * { box-sizing: border-box; }
 
+      html, body { margin: 0; }
+      html { scroll-behavior: smooth; }
+
       body {
-        margin: 0;
+        position: relative;
         background: var(--paper);
         color: var(--ink);
         font-family: var(--sans);
         -webkit-font-smoothing: antialiased;
-        /* 8-bit arrow cursor */
-        cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1H0zM0 1h2v1H0zM0 2h3v1H0zM0 3h4v1H0zM0 4h5v1H0zM0 5h6v1H0zM0 6h4v1H0zM0 7h2v1H0zM3 7h2v1H3zM0 8h1v1H0zM3 8h2v1H3zM4 9h2v1H4z' fill='%23141414'/%3E%3Cpath d='M1 2h1v1H1zM1 3h2v1H1zM1 4h3v1H1zM1 5h4v1H1zM1 6h2v1H1z' fill='%23ffffff'/%3E%3C/svg%3E") 0 0, auto;
       }
 
       a { color: inherit; text-decoration: none; }
-      a { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1H0zM0 1h2v1H0zM0 2h3v1H0zM0 3h4v1H0zM0 4h5v1H0zM0 5h6v1H0zM0 6h4v1H0zM0 7h2v1H0zM3 7h2v1H3zM0 8h1v1H0zM3 8h2v1H3zM4 9h2v1H4z' fill='%232f4bff'/%3E%3Cpath d='M1 2h1v1H1zM1 3h2v1H1zM1 4h3v1H1zM1 5h4v1H1zM1 6h2v1H1z' fill='%23ffffff'/%3E%3C/svg%3E") 0 0, pointer; }
+
+      /* Small uppercase labels used everywhere */
+      .tag {
+        font-size: 0.68rem;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      /* ---------- Pixel stars ---------- */
+      .star {
+        position: absolute;
+        z-index: 0;
+        pointer-events: none;
+        shape-rendering: crispEdges;
+        fill: #c9c9c9;
+        animation: twinkle 2.4s steps(2) infinite;
+      }
+      .star.dark { fill: var(--ink); }
+      .star.near { animation-duration: 0.7s; }
+      .star { will-change: translate; }
+      .s1 { top: 12%; left: 19%; }
+      .s2 { top: 9%; left: 62%; }
+      .s3 { top: 24%; left: 91%; }
+      .s4 { top: 58%; left: 6%; }
+      .s5 { top: 78%; left: 93%; }
+      .s6 { top: 35%; left: 4%; }
+      .s7 { top: 84%; left: 9%; }
+      .s8 { top: 44%; left: 50.5%; }
+      .s9 { top: 86%; left: 72%; }
+      .s10 { top: 6%; left: 40%; }
+      .s11 { top: 47%; left: 95%; }
+      .s12 { top: 19%; left: 76%; }
+      @keyframes twinkle { 50% { transform: scale(0.55); } }
+      @media (prefers-reduced-motion: reduce) {
+        .star { animation: none; }
+      }
+      .site-header, .hero { position: relative; z-index: 1; }
 
       /* ---------- Nav ---------- */
       .site-header {
-        position: fixed;
-        inset: 0 0 auto 0;
-        z-index: 10;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 1rem;
-        height: 64px;
+        height: var(--header);
         padding: 0 var(--side);
-        background: var(--paper);
       }
-      .logo {
-        font-family: var(--bitmap);
-        font-size: 0.8rem;
-        letter-spacing: 0.08em;
-      }
-      .logo span { color: var(--accent); }
       .site-header nav {
         display: flex;
         gap: clamp(1rem, 2.5vw, 2.25rem);
       }
       .site-header nav a {
-        position: relative;
-        font-family: var(--bitmap);
-        font-size: 0.7rem;
-        letter-spacing: 0.06em;
         color: var(--muted);
         white-space: nowrap;
-        transition: color 0.15s steps(2);
+        transition: color 0.2s;
       }
       .site-header nav a:hover,
       .site-header nav a.active { color: var(--ink); }
 
-      /* pixel square under the current page */
-      .site-header nav a.active::after {
+      /* ---------- Nav hover: text roll + pixel star ---------- */
+      .site-header nav a {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      .roll {
+        display: inline-block;
+        height: 1.25em;
+        line-height: 1.25em;
+        overflow: hidden;
+        vertical-align: top;
+      }
+      .roll > span {
+        display: block;
+        transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+      }
+      .roll > span + span { color: var(--ink); }
+      .site-header nav a:hover .roll > span,
+      .site-header nav a:focus-visible .roll > span { transform: translateY(-100%); }
+
+      .site-header nav a::before {
         content: '';
         position: absolute;
-        left: 50%;
-        bottom: -10px;
-        width: 6px;
-        height: 6px;
-        margin-left: -3px;
-        background: var(--accent);
+        left: -13px;
+        top: 50%;
+        width: 7px;
+        height: 7px;
+        margin-top: -4px;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z' fill='%23111111'/%3E%3C/svg%3E") no-repeat center / contain;
+        transform: scale(0) rotate(-90deg);
+        transition: transform 0.3s steps(3, end);
       }
+      .site-header nav a:hover::before,
+      .site-header nav a:focus-visible::before { transform: scale(1) rotate(0deg); }
+      .site-header nav a.active::before { transform: scale(0.7); opacity: 0.35; }
+      .site-header nav a.active:hover::before { transform: scale(1); opacity: 1; }
 
-      /* ---------- Profile ---------- */
-      .profile {
-        position: relative;
-        display: grid;
-        grid-template-areas:
-          "photo"
-          "name"
-          "info";
-        gap: 2.5rem;
-        min-height: 100vh;
-        padding: calc(64px + 2.5rem) var(--side) 2rem;
-        overflow: hidden;
-      }
-
-      /* Photo with a hard pixel shadow */
-      .profile-photo {
-        grid-area: photo;
-        position: relative;
-        width: min(78%, 320px);
-        margin: 0;
-      }
-      .photo-frame {
-        position: relative;
-        aspect-ratio: 3 / 4;
-      }
-      .photo-frame img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
-      /* pixelated copy that "develops" into the sharp photo */
-      .photo-frame .pixels {
+      /* underline draws in from the left on hover, stays under the current page */
+      .site-header nav a::after {
+        content: '';
         position: absolute;
-        inset: 0;
-        image-rendering: pixelated;
-        animation: develop 1.4s steps(5, end) 0.3s forwards;
+        left: 0;
+        right: 0;
+        bottom: -5px;
+        height: 1px;
+        background: var(--ink);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
       }
-      .profile-photo:hover .pixels {
-        animation: none;
-        opacity: 1;
+      .site-header nav a:hover::after,
+      .site-header nav a:focus-visible::after {
+        transform: scaleX(1);
+        transform-origin: left;
       }
-      @keyframes develop {
-        to { opacity: 0; visibility: hidden; }
+      .site-header nav a.active::after { transform: scaleX(1); }
+
+      @media (hover: none) {
+        .site-header nav a::before { display: none; }
       }
-      .photo-label {
-        margin-top: 0.9rem;
-        font-family: var(--bitmap);
-        font-size: 0.6rem;
+      @media (prefers-reduced-motion: reduce) {
+        .roll > span, .site-header nav a::before, .site-header nav a::after { transition: none; }
+      }
+
+      /* ---------- Hero: name behind, cutout in front ---------- */
+      .hero {
+        display: flex;
+        flex-direction: column;
+        height: calc(100svh - var(--header));
+        min-height: 560px;
+        padding: 0 var(--side);
+      }
+
+
+      /* Photo + stacked title, side by side, centred as one group */
+      .stage {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        border-bottom: 1px solid var(--line);
+        container-type: size;
+        --F: min(19cqh, 9cqw, (100cqh - 400px) / 2);
+      }
+
+      .cutout {
+        height: 94%;
+        display: flex;
+        align-items: flex-end;
+        /* space between the photo and the title */
+        margin-right: 10cqh;
+      }
+      .cutout img {
+        display: block;
+        height: 100%;
+        width: auto;
+      }
+
+      .title-block {
+        align-self: flex-end;
+        margin-bottom: 7%;
+      }
+
+      .name {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: var(--F);
+        line-height: 0.97;
+        letter-spacing: -0.045em;
+        user-select: none;
+      }
+
+      .byline {
+        margin: 1.1rem 0 0 0.08em;
         color: var(--muted);
       }
+      .years {
+        margin: 0 0 1.1rem 0.08em;
+        color: var(--muted);
+      }
+      .role {
+        margin: 1.5rem 0 0 0.04em;
+        font-size: clamp(1.15rem, 1.6vw, 1.6rem);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .skills,
+      .location {
+        margin: 0.45rem 0 0 0.08em;
+        color: var(--muted);
+      }
+      .worked {
+        margin: 1.25rem 0 0 0.04em;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        color: #555555;
+      }
+      .worked .tag { display: block; margin-bottom: 0.3rem; color: var(--muted); }
+      .title-block .cta { display: inline-block; margin-top: 1.6rem; }
 
-      /* Name */
-      .profile-name { grid-area: name; }
-      .profile-role {
+      /* ---------- Bottom row ---------- */
+      .info {
+        display: flex;
+        justify-content: center;
+        padding: 1.25rem 0 1.5rem;
+      }
+      .scroll-cue {
         display: inline-flex;
         align-items: center;
         gap: 0.6rem;
-        margin: 0 0 1.25rem;
-        font-family: var(--bitmap);
-        font-size: 0.7rem;
-        letter-spacing: 0.06em;
         color: var(--muted);
+        transition: color 0.2s;
       }
-      .blink {
-        width: 8px;
-        height: 8px;
-        background: var(--accent);
-        animation: blink 1.1s steps(1) infinite;
+      .scroll-cue:hover { color: var(--ink); }
+      .scroll-cue .arrow {
+        display: inline-block;
+        font-size: 0.9rem;
+        animation: nudge 1.8s ease-in-out infinite;
       }
-      @keyframes blink { 50% { opacity: 0; } }
-
-      .profile-name h1 {
-        margin: 0;
-        font-family: var(--pixel);
-        font-size: clamp(3.75rem, 14vw, 13rem);
-        font-weight: 400;
-        letter-spacing: -0.02em;
-        line-height: 0.82;
+      @keyframes nudge {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(4px); }
       }
-
-      /* Info row */
-      .profile-info {
-        grid-area: info;
-        display: grid;
-        gap: 1.5rem;
-        padding-top: 1.25rem;
-        border-top: 1px solid var(--line);
+      @media (prefers-reduced-motion: reduce) {
+        .scroll-cue .arrow { animation: none; }
       }
-      .profile-bio {
-        margin: 0;
-        max-width: 44ch;
-        font-size: 1rem;
-        line-height: 1.75;
-        color: #555555;
+      .cta {
+        font-family: var(--display);
+        font-size: 1.6rem;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        border-bottom: 1px solid var(--ink);
+        padding-bottom: 0.2rem;
+        transition: opacity 0.2s;
       }
-      .profile-meta {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        font-family: var(--bitmap);
-        font-size: 0.66rem;
-        letter-spacing: 0.05em;
-        line-height: 2.3;
-        color: var(--muted);
-      }
-      .profile-meta .open { color: var(--ink); }
-
-      /* ---------- Pixel stars ---------- */
-      .star {
-        position: absolute;
-        pointer-events: none;
-        shape-rendering: crispEdges;
-        animation: twinkle 2.4s steps(2) infinite;
-      }
-      @keyframes twinkle { 50% { transform: scale(0.6); } }
-      .s1 { top: 20%; left: 55%; }
-      .s2 { top: 34%; left: 88%; animation-delay: 0.8s; }
-      .s3 { top: 14%; left: 76%; animation-delay: 1.4s; }
+      .cta:hover { opacity: 0.6; }
 
       /* ---------- Phones ---------- */
-      @media (max-width: 600px) {
+      @media (max-width: 700px) {
         .site-header {
           flex-direction: column;
           justify-content: center;
           height: 84px;
-          gap: 0.65rem;
+          gap: 0.6rem;
         }
-        .site-header nav { gap: 0.7rem; }
-        .site-header nav a { font-size: 0.54rem; letter-spacing: 0.02em; }
-        .profile { padding-top: calc(84px + 2.25rem); }
-        .s1 { display: none; }
-        .s2 { top: 40%; left: 80%; }
-        .s3 { top: 18%; left: 84%; }
+        .site-header nav { gap: 0.85rem; }
+        .site-header nav .tag { font-size: 0.56rem; letter-spacing: 0.08em; }
+        .hero {
+          height: auto;
+          min-height: 0;
+        }
+        /* title centred above the photo */
+        .stage {
+          height: auto;
+          flex-direction: column-reverse;
+          align-items: center;
+          container-type: normal;
+        }
+        .title-block {
+          align-self: center;
+          margin: 1.75rem 0 1.25rem;
+          text-align: center;
+        }
+        .name {
+          font-size: 19vw;
+          line-height: 0.9;
+        }
+        .byline { margin: 0.9rem 0 0; }
+        .cutout {
+          height: auto;
+          width: 74%;
+          margin-right: 0;
+        }
+        .cutout img { width: 100%; height: auto; }
+        .s1 { top: 61%; left: 9%; }
+        .s2 { display: none; }
+        .s3 { top: 6.5%; left: 88%; }
+        .s4 { top: 84%; left: 86%; }
+        .s5 { display: none; }
+        .s6 { top: 33%; left: 4%; }
+        .s7 { top: 74%; left: 89%; }
+        .s8 { top: 2.5%; left: 7%; }
+        .s9, .s10, .s11, .s12 { display: none; }
       }
 
-      /* ---------- Laptops and up ---------- */
-      @media (min-width: 900px) {
-        .profile {
-          grid-template-columns: auto 1fr;
-          grid-template-rows: 1fr auto;
-          grid-template-areas:
-            "photo name"
-            "info  info";
-          column-gap: 4rem;
-          row-gap: 3rem;
-          height: 100vh;
-        }
-        .profile-name { align-self: end; }
-        .profile-photo {
-          align-self: end;
-          /* bigger, but never taller than the space on short screens */
-          width: min(28vw, 400px, calc((100vh - 340px) * 0.75));
-        }
-        .profile-info {
-          grid-template-columns: 1fr auto;
-          align-items: end;
-        }
-        .profile-meta { text-align: right; }
+
+      /* ---------- First screen (stars stay up here) ---------- */
+      .first-screen { position: relative; }
+
+      /* ---------- Gallery ---------- */
+      .gallery {
+        padding: 0 var(--side) 4rem;
+        container-type: inline-size;
+      }
+      /* Justified rows: every photo keeps its full shape (3:2 or 2:3),
+         each row shares one height, rows fill the full width */
+      .grid {
+        --row: 270px;
+        --gap: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap);
+      }
+      .grid::after {
+        content: '';
+        flex-grow: 1000000;
+      }
+      .cover {
+        position: relative;
+        display: block;
+        overflow: hidden;
+        margin-bottom: var(--cover-gap, 12px);
+        /* the cover keeps the exact shape you export (2:1 recommended) */
+        background: #f4f4f4;
+      }
+      .cover img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.8s ease;
+      }
+      .cover:hover img { transform: scale(1.015); }
+
+      .grid a {
+        position: relative;
+        display: block;
+        overflow: hidden;
+        background: #f4f4f4;
+        flex-grow: calc(var(--r) * 100);
+        flex-basis: calc(var(--r) * var(--row));
+        aspect-ratio: var(--r);
+      }
+      .grid img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.6s ease;
+      }
+      .grid a:hover img { transform: scale(1.025); }
+
+      .grid .caption {
+        position: absolute;
+        left: 0.75rem;
+        bottom: 0.75rem;
+        padding: 0.35rem 0.55rem;
+        background: #ffffff;
+        color: var(--ink);
+        opacity: 0;
+        transform: translateY(4px);
+        transition: opacity 0.25s, transform 0.25s;
+      }
+      .grid a:hover .caption,
+      .grid a:focus-visible .caption { opacity: 1; transform: none; }
+
+      /* fade in while scrolling (only when JavaScript is on) */
+      .js .grid a, .js .cover { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s ease; }
+      .js .grid a.in, .js .cover.in { opacity: 1; transform: none; }
+
+      .empty {
+        padding: 4rem 0;
+        text-align: center;
+        color: var(--muted);
       }
 
+      /* ---------- Footer ---------- */
+      .site-footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.5rem var(--side) 2rem;
+        border-top: 1px solid var(--line);
+        margin: 0 var(--side);
+        padding-left: 0;
+        padding-right: 0;
+        color: var(--muted);
+      }
+      .site-footer a:hover { color: var(--ink); }
+
+      @media (min-width: 1600px) {
+        .grid { --row: 360px; }
+      }
+      @media (max-width: 700px) {
+        .grid { --row: 110px; --gap: 6px; }
+        .cover { --cover-gap: 6px; }
+        .grid .caption { opacity: 1; transform: none; left: 0.4rem; bottom: 0.4rem; font-size: 0.5rem; }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .photo-frame .pixels { animation: none; opacity: 0; }
-        .blink, .star { animation: none; }
+        .js .grid a, .js .cover { opacity: 1; transform: none; transition: none; }
+        .grid img { transition: none; }
       }
     </style>
   </head>
   <body>
+    <div class="first-screen">
+    {stars.map((st, i) => (
+      <svg
+        class={`star s${i + 1}${st.dark ? ' dark' : ''}`}
+        style={`animation-delay:${st.delay}s`}
+        width={st.size}
+        height={st.size}
+        viewBox="0 0 7 7"
+        aria-hidden="true"
+      >
+        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" />
+      </svg>
+    ))}
+
     <header class="site-header">
-      <a href="/" class="logo">Luigi<span>.</span>Alba</a>
+      <a href="/" class="tag">Luigi Alba</a>
       <nav>
-        <a href="/" class="active">Gallery</a>
-        <a href="https://www.instagram.com/iji.archives/" target="_blank" rel="noopener noreferrer">Instagram</a>
-        <a href="/categories">Categories</a>
-        <a href="/work-with-me">Work With Me</a>
-        <a href="/about">About</a>
+        <a href="/" class="tag active"><span class="roll"><span>Gallery</span><span aria-hidden="true">Gallery</span></span></a>
+        <a href="https://www.instagram.com/iji.archives/" target="_blank" rel="noopener noreferrer" class="tag"><span class="roll"><span>Instagram</span><span aria-hidden="true">Instagram</span></span></a>
+        <a href="/categories" class="tag"><span class="roll"><span>Categories</span><span aria-hidden="true">Categories</span></span></a>
+        <a href="/work-with-me" class="tag"><span class="roll"><span>Contact</span><span aria-hidden="true">Contact</span></span></a>
+        <a href="/about" class="tag"><span class="roll"><span>About</span><span aria-hidden="true">About</span></span></a>
       </nav>
     </header>
 
-    <section class="profile">
-      <svg class="star s1" width="21" height="21" viewBox="0 0 7 7" aria-hidden="true">
-        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" fill="#2f4bff" />
-      </svg>
-      <svg class="star s2" width="14" height="14" viewBox="0 0 7 7" aria-hidden="true">
-        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" fill="#141414" />
-      </svg>
-      <svg class="star s3" width="14" height="14" viewBox="0 0 7 7" aria-hidden="true">
-        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" fill="#2f4bff" />
-      </svg>
-
-      <figure class="profile-photo">
-        <div class="photo-frame">
+    <main class="hero">
+      <div class="stage">
+        <div class="cutout">
           <Image
             src={profile}
             alt="Luigi Alba"
-            widths={[320, 640, 960]}
-            sizes="(min-width: 900px) 28vw, 78vw"
-            quality={90}
+            widths={[400, 700, 1000, 1400]}
+            sizes="(min-width: 700px) 32vw, 70vw"
             loading="eager"
           />
-          <img class="pixels" src={pixelated.src} alt="" aria-hidden="true" />
         </div>
-        <figcaption class="photo-label">IMG_0001.JPG</figcaption>
-      </figure>
 
-      <div class="profile-name">
-        <p class="profile-role"><span class="blink"></span>Events &amp; Campus Photographer</p>
-        <h1>Luigi<br />Alba</h1>
+        <div class="title-block">
+          <p class="tag years">2021 — 2026</p>
+          <h1 class="name" aria-label="Wiji’s Archives by Luigi Alba">
+            <span>Wiji’s</span>
+            <span>Archives</span>
+          </h1>
+          <p class="tag byline">by Luigi Alba</p>
+
+          <p class="role">Multimedia Creative</p>
+          <p class="tag skills">Photography · Film · Design · Editing</p>
+          <p class="tag location">Metro Manila, Philippines</p>
+
+          <p class="worked">
+            <span class="tag">Worked with</span>
+            TomasinoWeb · UST ICS Student Council · UST SITE · FEU OMSA
+          </p>
+
+          <a href="/work-with-me" class="cta">Work with me ↗</a>
+        </div>
       </div>
 
-      <div class="profile-info">
-        <p class="profile-bio">
-          I'm a photojournalist for TomasinoWeb and an IT student at the
-          University of Santo Tomas. I photograph campus events, concerts and
-          the people who make them happen.
-        </p>
-        <ul class="profile-meta">
-          <li>Based in Metro Manila</li>
-          <li class="open">Available for event coverage</li>
-          <li>© 2026</li>
-        </ul>
+      <div class="info">
+        <a href="#work" class="tag scroll-cue">Selected work <span class="arrow">↓</span></a>
       </div>
+    </main>
+    </div>
+
+    <section id="work" class="gallery" aria-label="Selected work">
+      {cover && (
+        <a
+          href={cover.full.src}
+          class="cover ph"
+          style={`aspect-ratio:${cover.img.width} / ${cover.img.height}`}
+          data-pswp-width={cover.width}
+          data-pswp-height={cover.height}
+          target="_blank"
+        >
+          <Image
+            src={cover.img}
+            alt="Cover photo by Luigi Alba"
+            widths={[800, 1400, 2000, 2400]}
+            sizes="100vw"
+            quality={85}
+          />
+        </a>
+      )}
+
+      {photos.length === 0 ? (
+        !cover && <p class="tag empty">Photos coming soon</p>
+      ) : (
+        <div class="grid" id="grid">
+          {photos.map(({ img, full, width, height, ratio, category }) => (
+            <a
+              href={full.src}
+              class="ph"
+              style={`--r:${ratio.toFixed(4)}`}
+              data-pswp-width={width}
+              data-pswp-height={height}
+              target="_blank"
+            >
+              <Image
+                src={img}
+                alt={category ? `${category} photo by Luigi Alba` : 'Photo by Luigi Alba'}
+                widths={[480, 800, 1200, 1600]}
+                sizes={ratio > 1 ? '(min-width: 700px) 45vw, 100vw' : '(min-width: 700px) 25vw, 50vw'}
+                quality={82}
+              />
+              {category && <span class="tag caption">{category}</span>}
+            </a>
+          ))}
+        </div>
+      )}
     </section>
+
+    <footer class="site-footer">
+      <span class="tag">© 2026 Wiji’s Archives</span>
+      <a href="#top" class="tag">Back to top ↑</a>
+    </footer>
+
+    <script>
+      import PhotoSwipeLightbox from 'photoswipe/lightbox';
+
+      document.documentElement.classList.add('js');
+
+      // Photos fade in as they scroll into view
+      const items = document.querySelectorAll('.grid a, .cover');
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add('in');
+              io.unobserve(e.target);
+            }
+          });
+        },
+        { rootMargin: '0px 0px -8% 0px' }
+      );
+      items.forEach((el) => io.observe(el));
+
+      // Hero: stars drift with the mouse and move away from the cursor (laptops only)
+      const hero = document.querySelector<HTMLElement>('.first-screen');
+      const fine = matchMedia('(pointer: fine)').matches;
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (hero && fine && !calm) {
+        const stars = [...hero.querySelectorAll<SVGElement>('.star')];
+        const depth = stars.map((_, i) => 0.6 + ((i * 37) % 10) / 10); // 0.6 – 1.5
+        const push = stars.map(() => ({ x: 0, y: 0 }));
+        const applied = stars.map(() => ({ x: 0, y: 0 }));
+        let base: { x: number; y: number }[] = [];
+        // star centres relative to the hero, without the current movement
+        const measure = () => {
+          const h = hero.getBoundingClientRect();
+          base = stars.map((s, i) => {
+            const r = s.getBoundingClientRect();
+            return {
+              x: r.left - h.left + r.width / 2 - applied[i].x,
+              y: r.top - h.top + r.height / 2 - applied[i].y,
+            };
+          });
+        };
+        measure();
+        addEventListener('resize', measure);
+
+        let tx = 0, ty = 0, cx = 0, cy = 0;
+        let mx = -9999, my = -9999;
+        let running = false;
+
+        hero.addEventListener('mousemove', (e) => {
+          const r = hero.getBoundingClientRect();
+          tx = ((e.clientX - r.left) / r.width) * 2 - 1;
+          ty = ((e.clientY - r.top) / r.height) * 2 - 1;
+          mx = e.clientX - r.left;
+          my = e.clientY - r.top;
+          start();
+        });
+        hero.addEventListener('mouseleave', () => {
+          tx = ty = 0;
+          mx = my = -9999;
+          start();
+        });
+
+        const start = () => {
+          if (!running) {
+            running = true;
+            requestAnimationFrame(tick);
+          }
+        };
+
+        const tick = () => {
+          cx += (tx - cx) * 0.08;
+          cy += (ty - cy) * 0.08;
+          let moving = Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001;
+
+
+          stars.forEach((s, i) => {
+            const dx = base[i].x - mx;
+            const dy = base[i].y - my;
+            const d = Math.hypot(dx, dy);
+            const reach = 150;
+            let px = 0, py = 0;
+            if (d < reach && d > 0) {
+              const f = (1 - d / reach) * 34;
+              px = (dx / d) * f;
+              py = (dy / d) * f;
+            }
+            push[i].x += (px - push[i].x) * 0.12;
+            push[i].y += (py - push[i].y) * 0.12;
+            if (Math.abs(px - push[i].x) > 0.05 || Math.abs(py - push[i].y) > 0.05) moving = true;
+            s.classList.toggle('near', d < reach);
+            const x = -cx * 16 * depth[i] + push[i].x;
+            const y = -cy * 12 * depth[i] + push[i].y;
+            applied[i].x = x;
+            applied[i].y = y;
+            s.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
+          });
+
+          if (moving) requestAnimationFrame(tick);
+          else running = false;
+        };
+      }
+
+      // Fullscreen viewer with swipe, zoom and a counter
+      if (document.querySelector('#work .ph')) {
+        const lightbox = new PhotoSwipeLightbox({
+          gallery: '#work',
+          children: 'a.ph',
+          bgOpacity: 1,
+          pswpModule: () => import('photoswipe'),
+        });
+        lightbox.init();
+      }
+    </script>
   </body>
 </html>

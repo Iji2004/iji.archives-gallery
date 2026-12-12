@@ -1,0 +1,237 @@
+---
+import { Image, getImage } from 'astro:assets';
+import Site from '../../layouts/Site.astro';
+import Marquee from '../../components/Marquee.astro';
+import { categories, totalPhotos } from '../../lib/photos';
+
+// Preview photo for each category = the first photo in its folder
+const rows = await Promise.all(
+  categories.map(async (c, i) => {
+    const first = c.photos[0].img;
+    const preview = await getImage({ src: first, width: 640, format: 'webp', quality: 80 });
+    return {
+      ...c,
+      number: String(i + 1).padStart(2, '0'),
+      first,
+      preview: preview.src,
+      ratio: first.width / first.height,
+    };
+  })
+);
+---
+
+<Site title="Categories" active="categories">
+  <div class="categories">
+    <div class="mq"><Marquee words={rows.map((r) => r.name)} /></div>
+
+    <div class="head">
+      <p class="tag muted">Categories</p>
+      {rows.length > 0 && (
+        <p class="tag muted">
+          {rows.length} {rows.length === 1 ? 'set' : 'sets'} · {totalPhotos} photos
+        </p>
+      )}
+    </div>
+
+    {rows.length === 0 ? (
+      <p class="tag muted empty">Categories coming soon</p>
+    ) : (
+      <ul class="list">
+        {rows.map((r) => (
+          <li>
+            <a
+              href={`/categories/${r.slug}/`}
+              class="row"
+              data-preview={r.preview}
+              style={`--pr:${r.ratio.toFixed(4)}`}
+            >
+              <span class="tag muted num">{r.number}</span>
+              <span class="thumb" aria-hidden="true">
+                <Image src={r.first} alt="" widths={[160, 320]} sizes="72px" quality={75} />
+              </span>
+              <span class="name">
+                <span class="roll">
+                  <span>{r.name}</span>
+                  <span aria-hidden="true">{r.name}</span>
+                </span>
+              </span>
+              <span class="count">
+                {r.photos.length} <span class="arrow">↗</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+
+  <!-- Floating preview that follows the cursor on laptops -->
+  <img class="follow" alt="" aria-hidden="true" />
+</Site>
+
+<style>
+  .categories {
+    padding: 1.5rem var(--side) 5rem;
+  }
+  .mq { margin-bottom: 2.5rem; }
+  .muted { color: var(--muted); }
+
+  .head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .head p { margin: 0; }
+  .empty { padding: 5rem 0; text-align: center; }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .list li { border-bottom: 1px solid var(--soft-line); }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 3.5rem 1fr auto;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.1rem 0;
+  }
+  .thumb { display: none; }
+
+  .name {
+    font-family: var(--display);
+    font-size: clamp(2.75rem, 7.5vw, 7rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1;
+  }
+  /* same roll effect as the nav */
+  .roll {
+    display: inline-block;
+    height: 1.02em;
+    line-height: 1.02em;
+    overflow: hidden;
+    vertical-align: top;
+  }
+  .roll > span {
+    display: block;
+    transition: transform 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  .roll > span:first-child { color: var(--ink); }
+  .roll > span + span { color: var(--muted); }
+  .row:hover .roll > span,
+  .row:focus-visible .roll > span { transform: translateY(-100%); }
+
+  .count {
+    font-family: var(--display);
+    font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .arrow {
+    display: inline-block;
+    transition: transform 0.25s;
+  }
+  .row:hover .arrow { transform: translate(4px, -4px); }
+
+  /* pixel star pops in before the number */
+  .row::before {
+    content: '';
+    position: absolute;
+    left: -1.1rem;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    margin-top: -5px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z' fill='%23111111'/%3E%3C/svg%3E") no-repeat center / contain;
+    transform: scale(0) rotate(-90deg);
+    transition: transform 0.3s steps(3, end);
+  }
+  .row:hover::before { transform: scale(1) rotate(0deg); }
+
+  /* Floating preview */
+  .follow {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 5;
+    width: 300px;
+    height: auto;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-9999px, -9999px);
+    transition: opacity 0.25s ease;
+  }
+  .follow.show { opacity: 1; }
+
+  /* Phones: small thumbnail next to each name instead of the cursor preview */
+  @media (hover: none), (max-width: 700px) {
+    .row {
+      grid-template-columns: 2rem 64px 1fr auto;
+      gap: 0.9rem;
+    }
+    .row::before { display: none; }
+    .thumb {
+      display: block;
+      width: 64px;
+      height: 64px;
+      overflow: hidden;
+    }
+    .thumb :global(img) {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .name { font-size: clamp(1.9rem, 9vw, 3rem); }
+    .follow { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .roll > span, .row::before { transition: none; }
+  }
+</style>
+
+<script>
+  // Preview photo follows the cursor over the list (laptops only)
+  const follow = document.querySelector<HTMLImageElement>('.follow');
+  const rows = [...document.querySelectorAll<HTMLAnchorElement>('.row[data-preview]')];
+  const fine = matchMedia('(hover: hover) and (min-width: 701px)').matches;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (follow && rows.length && fine) {
+    let x = 0, y = 0, cx = 0, cy = 0;
+    let running = false;
+    let first = true;
+
+    const tick = () => {
+      const ease = calm ? 1 : 0.18;
+      cx += (x - cx) * ease;
+      cy += (y - cy) * ease;
+      follow.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) rotate(${calm ? 0 : ((x - cx) * 0.04).toFixed(2)}deg)`;
+      if (Math.abs(x - cx) > 0.3 || Math.abs(y - cy) > 0.3) requestAnimationFrame(tick);
+      else running = false;
+    };
+
+    addEventListener('mousemove', (e) => {
+      // place the photo just to the right of the cursor, vertically centred
+      x = e.clientX + 28;
+      y = e.clientY - follow.offsetHeight / 2;
+      if (first) { cx = x; cy = y; first = false; }
+      if (!running) { running = true; requestAnimationFrame(tick); }
+    });
+
+    rows.forEach((row) => {
+      row.addEventListener('mouseenter', () => {
+        if (follow.getAttribute('src') !== row.dataset.preview) follow.src = row.dataset.preview!;
+        follow.classList.add('show');
+      });
+      row.addEventListener('mouseleave', () => follow.classList.remove('show'));
+    });
+  }
+</script>

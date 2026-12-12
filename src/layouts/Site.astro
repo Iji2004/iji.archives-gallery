@@ -1,0 +1,337 @@
+---
+// Shared frame for the inner pages (About, Contact): same look as the homepage.
+import '@fontsource-variable/inter-tight';
+import '@fontsource-variable/inter';
+
+interface Props {
+  title: string;
+  active?: 'gallery' | 'categories' | 'contact' | 'about';
+}
+const { title, active } = Astro.props;
+
+// A few twinkling pixel stars near the top (positions in screen units, so they stay on the first screen)
+const stars = [
+  { top: 8, left: 33, size: 14, dark: false, delay: 0 },
+  { top: 6.5, left: 88, size: 21, dark: false, delay: 0.8 },
+  { top: 11, left: 68, size: 14, dark: true, delay: 1.5 },
+];
+---
+
+<html lang="en" id="top">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | Wiji’s Archives</title>
+
+    <style is:global>
+      :root {
+        --paper: #ffffff;
+        --ink: #111111;
+        --muted: #8a8a8a;
+        --line: #111111;
+        --soft-line: #e6e6e6;
+        --side: clamp(1.25rem, 3vw, 3rem);
+        --header: 64px;
+
+        --display: 'Inter Tight Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        --sans: 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { overflow-x: clip; }
+      html { scroll-behavior: smooth; }
+
+      body {
+        position: relative;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a { color: inherit; text-decoration: none; }
+
+      .tag {
+        font-size: 0.68rem;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      /* Big bold headline, same as "Wiji's Archives" */
+      .display {
+        font-family: var(--display);
+        font-weight: 700;
+        letter-spacing: -0.045em;
+        line-height: 0.95;
+      }
+
+      /* ---------- Nav ---------- */
+      .site-header {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        height: var(--header);
+        padding: 0 var(--side);
+      }
+      .site-header nav {
+        display: flex;
+        gap: clamp(1rem, 2.5vw, 2.25rem);
+      }
+      .site-header nav a {
+        color: var(--muted);
+        white-space: nowrap;
+        transition: color 0.2s;
+      }
+      .site-header nav a:hover,
+      .site-header nav a.active { color: var(--ink); }
+
+      /* ---------- Nav hover: text roll + pixel star ---------- */
+      .site-header nav a {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      .roll {
+        display: inline-block;
+        height: 1.25em;
+        line-height: 1.25em;
+        overflow: hidden;
+        vertical-align: top;
+      }
+      .roll > span {
+        display: block;
+        transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+      }
+      .roll > span + span { color: var(--ink); }
+      .site-header nav a:hover .roll > span,
+      .site-header nav a:focus-visible .roll > span { transform: translateY(-100%); }
+
+      .site-header nav a::before {
+        content: '';
+        position: absolute;
+        left: -13px;
+        top: 50%;
+        width: 7px;
+        height: 7px;
+        margin-top: -4px;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath d='M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z' fill='%23111111'/%3E%3C/svg%3E") no-repeat center / contain;
+        transform: scale(0) rotate(-90deg);
+        transition: transform 0.3s steps(3, end);
+      }
+      .site-header nav a:hover::before,
+      .site-header nav a:focus-visible::before { transform: scale(1) rotate(0deg); }
+      .site-header nav a.active::before { transform: scale(0.7); opacity: 0.35; }
+      .site-header nav a.active:hover::before { transform: scale(1); opacity: 1; }
+
+      /* underline draws in from the left on hover, stays under the current page */
+      .site-header nav a::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -5px;
+        height: 1px;
+        background: var(--ink);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
+      }
+      .site-header nav a:hover::after,
+      .site-header nav a:focus-visible::after {
+        transform: scaleX(1);
+        transform-origin: left;
+      }
+      .site-header nav a.active::after { transform: scaleX(1); }
+
+      @media (hover: none) {
+        .site-header nav a::before { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .roll > span, .site-header nav a::before, .site-header nav a::after { transition: none; }
+      }
+
+      main {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ---------- Pixel stars ---------- */
+      .star {
+        position: absolute;
+        z-index: 0;
+        pointer-events: none;
+        shape-rendering: crispEdges;
+        fill: #c9c9c9;
+        animation: twinkle 2.4s steps(2) infinite;
+      }
+      .star.dark { fill: var(--ink); }
+      .star.near { animation-duration: 0.7s; }
+      .star { will-change: translate; }
+      @keyframes twinkle { 50% { transform: scale(0.55); } }
+
+      /* ---------- Bold link with underline ---------- */
+      .cta {
+        display: inline-block;
+        font-family: var(--display);
+        font-size: 1.6rem;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        border-bottom: 1px solid var(--ink);
+        padding-bottom: 0.2rem;
+        transition: opacity 0.2s;
+      }
+      .cta:hover { opacity: 0.6; }
+
+      /* ---------- Footer ---------- */
+      .site-footer {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        margin: 0 var(--side);
+        padding: 1.5rem 0 2rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .site-footer a:hover { color: var(--ink); }
+
+      @media (max-width: 700px) {
+        .site-header {
+          flex-direction: column;
+          justify-content: center;
+          height: 84px;
+          gap: 0.6rem;
+        }
+        .site-header nav { gap: 0.85rem; }
+        .site-header nav .tag { font-size: 0.56rem; letter-spacing: 0.08em; }
+        .star:nth-of-type(1) { display: none; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .star { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    {stars.map((st) => (
+      <svg
+        class={st.dark ? 'star dark' : 'star'}
+        style={`top:${st.top}vh;left:${st.left}vw;animation-delay:${st.delay}s`}
+        width={st.size}
+        height={st.size}
+        viewBox="0 0 7 7"
+        aria-hidden="true"
+      >
+        <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" />
+      </svg>
+    ))}
+
+    <header class="site-header">
+      <a href="/" class="tag">Luigi Alba</a>
+      <nav>
+        <a href="/" class:list={['tag', { active: active === 'gallery' }]}><span class="roll"><span>Gallery</span><span aria-hidden="true">Gallery</span></span></a>
+        <a href="https://www.instagram.com/iji.archives/" target="_blank" rel="noopener noreferrer" class="tag"><span class="roll"><span>Instagram</span><span aria-hidden="true">Instagram</span></span></a>
+        <a href="/categories" class:list={['tag', { active: active === 'categories' }]}><span class="roll"><span>Categories</span><span aria-hidden="true">Categories</span></span></a>
+        <a href="/work-with-me" class:list={['tag', { active: active === 'contact' }]}><span class="roll"><span>Contact</span><span aria-hidden="true">Contact</span></span></a>
+        <a href="/about" class:list={['tag', { active: active === 'about' }]}><span class="roll"><span>About</span><span aria-hidden="true">About</span></span></a>
+      </nav>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <span class="tag">© 2026 Wiji’s Archives</span>
+      <a href="#top" class="tag">Back to top ↑</a>
+    </footer>
+
+    <script>
+      // Stars drift with the mouse and move away from the cursor (laptops only)
+      const fine = matchMedia('(pointer: fine)').matches;
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const stars = [...document.querySelectorAll<SVGElement>('body > .star')];
+      if (fine && !calm && stars.length) {
+        const depth = stars.map((_, i) => 0.6 + ((i * 37) % 10) / 10);
+        const push = stars.map(() => ({ x: 0, y: 0 }));
+        const applied = stars.map(() => ({ x: 0, y: 0 }));
+        let base: { x: number; y: number }[] = [];
+        // star centres on the page, without the current movement
+        const measure = () => {
+          base = stars.map((s, i) => {
+            const r = s.getBoundingClientRect();
+            return {
+              x: r.left + scrollX + r.width / 2 - applied[i].x,
+              y: r.top + scrollY + r.height / 2 - applied[i].y,
+            };
+          });
+        };
+        measure();
+        addEventListener('resize', measure);
+
+        let tx = 0, ty = 0, cx = 0, cy = 0;
+        let mx = -9999, my = -9999;
+        let running = false;
+
+        addEventListener('mousemove', (e) => {
+          tx = (e.clientX / innerWidth) * 2 - 1;
+          ty = (e.clientY / innerHeight) * 2 - 1;
+          mx = e.pageX;
+          my = e.pageY;
+          start();
+        });
+        document.addEventListener('mouseleave', () => {
+          tx = ty = 0;
+          mx = my = -9999;
+          start();
+        });
+
+        const start = () => {
+          if (!running) {
+            running = true;
+            requestAnimationFrame(tick);
+          }
+        };
+
+        const tick = () => {
+          cx += (tx - cx) * 0.08;
+          cy += (ty - cy) * 0.08;
+          let moving = Math.abs(tx - cx) > 0.001 || Math.abs(ty - cy) > 0.001;
+
+          stars.forEach((s, i) => {
+            const dx = base[i].x - mx;
+            const dy = base[i].y - my;
+            const d = Math.hypot(dx, dy);
+            const reach = 150;
+            let px = 0, py = 0;
+            if (d < reach && d > 0) {
+              const f = (1 - d / reach) * 34;
+              px = (dx / d) * f;
+              py = (dy / d) * f;
+            }
+            push[i].x += (px - push[i].x) * 0.12;
+            push[i].y += (py - push[i].y) * 0.12;
+            if (Math.abs(px - push[i].x) > 0.05 || Math.abs(py - push[i].y) > 0.05) moving = true;
+            s.classList.toggle('near', d < reach);
+            const x = -cx * 16 * depth[i] + push[i].x;
+            const y = -cy * 12 * depth[i] + push[i].y;
+            applied[i].x = x;
+            applied[i].y = y;
+            s.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
+          });
+
+          if (moving) requestAnimationFrame(tick);
+          else running = false;
+        };
+      }
+    </script>
+  </body>
+</html>

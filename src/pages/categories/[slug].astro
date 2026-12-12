@@ -1,0 +1,84 @@
+---
+import Site from '../../layouts/Site.astro';
+import Gallery from '../../components/Gallery.astro';
+import { categories } from '../../lib/photos';
+
+// One page per photo folder: /categories/events/, /categories/sports/, ...
+export function getStaticPaths() {
+  return categories.map((category, i) => ({
+    params: { slug: category.slug },
+    props: { category, next: categories[(i + 1) % categories.length] },
+  }));
+}
+
+const { category, next } = Astro.props;
+const count = category.photos.length;
+---
+
+<Site title={category.name} active="categories">
+  <div class="cat">
+    <a href="/categories/" class="tag back">← All categories</a>
+
+    <div class="title-row">
+      <h1 class="display headline">{category.name}</h1>
+      <p class="tag muted">{count} {count === 1 ? 'photo' : 'photos'}</p>
+    </div>
+
+    <Gallery photos={category.photos} label={category.name} />
+
+    {next.slug !== category.slug && (
+      <a href={`/categories/${next.slug}/`} class="next">
+        <span class="tag muted">Next category</span>
+        <span class="display next-name">{next.name} →</span>
+      </a>
+    )}
+  </div>
+</Site>
+
+<style>
+  .cat {
+    padding: 2rem var(--side) 4rem;
+  }
+  .muted { color: var(--muted); }
+
+  .back {
+    display: inline-block;
+    margin-bottom: 1.5rem;
+    color: var(--muted);
+    transition: color 0.2s;
+  }
+  .back:hover { color: var(--ink); }
+
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.5rem 2rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .title-row p { margin: 0 0 0.6rem; }
+  .headline {
+    margin: 0;
+    padding-bottom: 0.12em;
+    font-size: clamp(3.5rem, 11vw, 10rem);
+  }
+
+  .next {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.6rem;
+    margin-top: 4rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    text-align: right;
+  }
+  .next-name {
+    font-size: clamp(2.25rem, 6vw, 5rem);
+    transition: opacity 0.2s;
+  }
+  .next:hover .next-name { opacity: 0.6; }
+</style>

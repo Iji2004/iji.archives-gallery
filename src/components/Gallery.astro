@@ -1,0 +1,117 @@
+---
+// Justified photo grid (no cropping) + fullscreen viewer. Used by the category pages.
+import { Image, getImage } from 'astro:assets';
+import type { Photo } from '../lib/photos';
+import 'photoswipe/style.css';
+
+interface Props {
+  photos: Photo[];
+  label?: string;
+}
+const { photos, label = '' } = Astro.props;
+
+const items = await Promise.all(
+  photos.map(async ({ img }) => {
+    const ratio = img.width / img.height;
+    const width = Math.min(2400, img.width);
+    const height = Math.round((width * img.height) / img.width);
+    const full = await getImage({ src: img, width, format: 'webp', quality: 85 });
+    return { img, full, width, height, ratio };
+  })
+);
+---
+
+<div class="jgrid" data-gallery>
+  {items.map(({ img, full, width, height, ratio }) => (
+    <a
+      href={full.src}
+      style={`--r:${ratio.toFixed(4)}`}
+      data-pswp-width={width}
+      data-pswp-height={height}
+      target="_blank"
+    >
+      <Image
+        src={img}
+        alt={label ? `${label} photo by Luigi Alba` : 'Photo by Luigi Alba'}
+        widths={[480, 800, 1200, 1600]}
+        sizes={ratio > 1 ? '(min-width: 700px) 45vw, 100vw' : '(min-width: 700px) 25vw, 50vw'}
+        quality={82}
+      />
+    </a>
+  ))}
+</div>
+
+<style>
+  .jgrid {
+    --row: 270px;
+    --gap: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+  }
+  .jgrid::after {
+    content: '';
+    flex-grow: 1000000;
+  }
+  .jgrid a {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: #f4f4f4;
+    flex-grow: calc(var(--r) * 100);
+    flex-basis: calc(var(--r) * var(--row));
+    aspect-ratio: var(--r);
+  }
+  .jgrid :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s ease;
+  }
+  .jgrid a:hover :global(img) { transform: scale(1.025); }
+
+  :global(.js) .jgrid a { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s ease; }
+  :global(.js) .jgrid a.in { opacity: 1; transform: none; }
+
+  @media (min-width: 1600px) {
+    .jgrid { --row: 360px; }
+  }
+  @media (max-width: 700px) {
+    .jgrid { --row: 110px; --gap: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.js) .jgrid a { opacity: 1; transform: none; transition: none; }
+    .jgrid :global(img) { transition: none; }
+  }
+</style>
+
+<script>
+  import PhotoSwipeLightbox from 'photoswipe/lightbox';
+
+  document.documentElement.classList.add('js');
+
+  const tiles = document.querySelectorAll('[data-gallery] a');
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      });
+    },
+    { rootMargin: '0px 0px -8% 0px' }
+  );
+  tiles.forEach((el) => io.observe(el));
+
+  if (document.querySelector('[data-gallery] a')) {
+    const lightbox = new PhotoSwipeLightbox({
+      gallery: '[data-gallery]',
+      children: 'a',
+      bgOpacity: 1,
+      pswpModule: () => import('photoswipe'),
+    });
+    lightbox.init();
+  }
+</script>

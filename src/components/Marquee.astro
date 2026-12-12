@@ -1,0 +1,81 @@
+---
+// Scrolling text bar with pixel-star separators. Used on Contact and Categories.
+interface Props {
+  words: string[];
+  seconds?: number; // time for one full loop (bigger = slower)
+}
+const { words, seconds } = Astro.props;
+
+// Repeat short lists so the bar is always wider than the screen
+const minItems = 8;
+const items = words.length
+  ? Array.from({ length: Math.max(1, Math.ceil(minItems / words.length)) }, () => words).flat()
+  : [];
+const loop = seconds ?? Math.max(20, items.length * 4);
+---
+
+{items.length > 0 && (
+  <div class="marquee" aria-label={words.join(', ')} style={`--loop:${loop}s`}>
+    <div class="track" aria-hidden="true">
+      {[0, 1].map(() => (
+        <div class="group">
+          {items.map((word) => (
+            <>
+              <span class="word">{word}</span>
+              <svg class="sep" viewBox="0 0 7 7" width="22" height="22">
+                <path d="M3 0h1v2H3zM3 5h1v2H3zM0 3h2v1H0zM5 3h2v1H5zM2 2h3v3H2z" />
+              </svg>
+            </>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+
+<style>
+  .marquee {
+    position: relative;
+    z-index: 1;
+    background: var(--paper);
+    margin: 0 calc(-1 * var(--side));
+    padding: 1.1rem 0;
+    overflow: hidden;
+    border-top: 1px solid var(--soft-line);
+    border-bottom: 1px solid var(--soft-line);
+  }
+  .track {
+    display: flex;
+    width: max-content;
+    animation: slide var(--loop) linear infinite;
+  }
+  .marquee:hover .track { animation-play-state: paused; }
+  .group {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .word {
+    padding: 0 1.4rem;
+    font-family: var(--display);
+    font-size: clamp(2rem, 5vw, 4.25rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .sep {
+    flex-shrink: 0;
+    fill: #c9c9c9;
+    shape-rendering: crispEdges;
+  }
+  @keyframes slide {
+    to { transform: translateX(-50%); }
+  }
+  @media (max-width: 700px) {
+    .sep { width: 14px; height: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .track { animation: none; }
+  }
+</style>
